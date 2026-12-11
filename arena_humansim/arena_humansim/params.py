@@ -56,6 +56,7 @@ SUBSYSTEM_OVERRUN_POLICY = Param[str]("subsystem_overrun_policy", "lag", "Tick o
 CONTACT_MODE = Param[str]("contact_mode", CONTACT_ENABLED, "How contact interactions play out.", constraint=Choices(*CONTACT_MODES))
 LOCOMOTION_STANDING_DISTANCE = Param[float]("locomotion_standing_distance", DEFAULT_STANDING_DISTANCE, "Standing distance in meters of a locomotion-only contact pair.")
 GESTURE_MODE = Param[str]("gesture_mode", GESTURE_ENABLED, "Whether agents play gestures.", constraint=Choices(*GESTURE_MODES))
+FROZEN = Param[bool]("frozen", False, "Hold the crowd: no tick runs while true, so agents keep the poses they were spawned or teleported at; in subsystem mode the clock epoch moves along, so thawing owes no ticks for the held time.")
 
 AGENT_MANAGER_PARAMS = (
     SEED,
@@ -99,4 +100,5 @@ AGENT_MANAGER_PARAMS = (
     CONTACT_MODE,
     LOCOMOTION_STANDING_DISTANCE,
     GESTURE_MODE,
+    FROZEN,
 )

@@ -249,6 +249,7 @@ Config format and stage semantics: [`config/benchmark/README.md`](arena_humansim
 | `contact_mode` | `enabled` | `enabled` or `locomotion_only`, how contact interactions play out |
 | `locomotion_standing_distance` | `1.2` | Standing distance (m) of a locomotion-only contact pair |
 | `gesture_mode` | `enabled` | `enabled` or `disabled`, whether agents play gestures |
+| `frozen` | `false` | Hold the crowd: no tick runs, agents keep their spawn or teleport poses, the held crowd is still published on the clock. Arena sets it for the length of an episode reset |
 | `record_bag`, `record_dir` | `false`, `""` | Record the run to a rosbag in `record_dir`, empty = default recording directory |
 | `strict_recording` | `true` | Abort the trial when a second publisher appears on a recorded contract topic |
 | `trial_id` | `""` | Opaque id written into the recording manifest |

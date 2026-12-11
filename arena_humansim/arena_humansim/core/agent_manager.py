@@ -196,6 +196,7 @@ _RECONFIGURABLE_PARAMS = _TUNABLE_PARAMS | {
     "contact_mode",
     "locomotion_standing_distance",
     "gesture_mode",
+    "frozen",
     # takes effect at the next reset or remove-all, the running crowd keeps its streams
     "seed",
 }
@@ -517,6 +518,8 @@ class AgentManager(TimeNode):
         self._subsystem_epoch_ns: int = 0
         self._last_clock_ns: int = -1
         self._last_frame: AgentFrameMsg | None = None
+        self._frozen = bool(self.get_parameter("frozen").value)
+        self._frozen_frame_ns: int | None = None
         self._pending_scenario_spawns: deque[tuple[int, AgentStateMsg]] = deque()
         self._scenario_awareness_overrides: dict[int, AwarenessSpec] = {}
         self._pending_stimuli: deque[tuple[int, int, str, float]] = deque()
@@ -819,6 +822,9 @@ class AgentManager(TimeNode):
 
     def _on_parameters_set(self, params: list[Parameter]) -> None:
         self._declare_selected_planner_params(params)
+        for p in params:
+            if p.name == "frozen":
+                self._frozen = bool(p.value)
 
     def _declare_selected_planner_params(self, params: list[Parameter]) -> None:
         for p in params:
@@ -2197,6 +2203,8 @@ class AgentManager(TimeNode):
         return True
 
     def _master_timer_callback(self):
+        if self._frozen:
+            return
         if self._tick_count == 0:
             self._publish_world_geometry()
             self._tick_wall_start = time.perf_counter()
@@ -2222,6 +2230,10 @@ class AgentManager(TimeNode):
 
     def _subsystem_timer_callback(self, msg: Clock):
         now_ns = msg.clock.sec * 1_000_000_000 + msg.clock.nanosec
+        if self._frozen:
+            self._hold_on_clock(now_ns)
+            return
+        self._frozen_frame_ns = None
         if self._tick_count == 0:
             self._publish_world_geometry()
             self._subsystem_epoch_ns = now_ns
@@ -2241,6 +2253,23 @@ class AgentManager(TimeNode):
             self._accumulated_spawned.extend(self._last_spawned_ids)
             self._accumulated_despawned.extend(self._last_despawned_ids)
         self._check_overrun(time.perf_counter() - t0)
+
+    def _hold_on_clock(self, now_ns: int) -> None:
+        """Run no tick while frozen: move the epoch so the clock covers exactly the ticks already run, and publish the
+        held crowd stamped on the clock once per dt, so lockstep gates and consumers still see coverage."""
+        dt_ns = int(self._dt * 1e9)
+        held_ns = max(self._tick_count - 1, 0) * dt_ns
+        self._subsystem_epoch_ns = now_ns - held_ns
+        self._sim_time_ns = held_ns
+        self._last_clock_ns = max(self._last_clock_ns, now_ns)
+        if self._frozen_frame_ns is not None and now_ns < self._frozen_frame_ns + dt_ns:
+            return
+        self._frozen_frame_ns = now_ns
+        frame = self._build_agent_frame()
+        self._agent_states_pub.publish(frame)
+        self._last_frame = frame
+        if self._meta_dirty:
+            self._publish_agent_meta(frame.header)
 
     def _feedback_callback(
         self,
