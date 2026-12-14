@@ -2078,6 +2078,7 @@ class AgentManager(TimeNode):
                 idx = int(self._rng.get_agent_substream(agent.state.agent_id, "waypoints").choice(others))
 
             mv.index = idx
+            pool.latched[i] = False
             aid = agent.state.agent_id
             self._high_level_cmds[aid] = HighLevelCommand(
                 agent_id=aid,
