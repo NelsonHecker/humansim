@@ -2255,15 +2255,17 @@ class AgentManager(TimeNode):
 
     def _subsystem_timer_callback(self, msg: Clock):
         now_ns = msg.clock.sec * 1_000_000_000 + msg.clock.nanosec
+        dt_ns = int(self._dt * 1e9)
         if self._tick_count == 0:
-            epoch_ns = now_ns if self._start_epoch_ns is None else self._start_epoch_ns
-            if self._clock_held or now_ns < epoch_ns:
+            if self._start_epoch_ns is None and not self._clock_held:
+                self._start_epoch_ns = -(-now_ns // dt_ns) * dt_ns
+            epoch_ns = self._start_epoch_ns
+            if epoch_ns is None or now_ns < epoch_ns:
                 self._last_clock_ns = now_ns
                 self._publish_unticked_frame(msg)
                 return
             self._publish_world_geometry()
             self._subsystem_epoch_ns = epoch_ns
-        dt_ns = int(self._dt * 1e9)
         covered = (now_ns - self._subsystem_epoch_ns) // dt_ns + 1
         owed = covered - self._tick_count
         if owed <= 0:
