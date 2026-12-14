@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from arena_humansim.core.agent_manager import AgentManager
+from arena_humansim.core.agent_manager import AgentManager, scenario_parameters
 from arena_humansim.params import MODE_SUBSYSTEM
 from arena_humansim.utils.scenario import ScenarioConfig
 from rclpy.node import Node
@@ -14,17 +14,8 @@ def build_manager(
     node_name: str = "test_manager",
     extra_params: Iterable[Parameter] | None = None,
 ) -> AgentManager:
-    sim = scenario.simulation
-    mods = scenario.modules
-
     overrides: list[Parameter] = [
-        Parameter("seed", Parameter.Type.INTEGER, int(sim.seed)),
-        Parameter("dt", Parameter.Type.DOUBLE, float(sim.dt)),
-        Parameter("bt_tick_interval", Parameter.Type.INTEGER, int(sim.bt_tick_interval)),
-        Parameter("perception", Parameter.Type.STRING, str(mods.perception)),
-        Parameter("global_planner", Parameter.Type.STRING, str(mods.global_planner)),
-        Parameter("local_planner", Parameter.Type.STRING, str(mods.local_planner)),
-        Parameter("animation", Parameter.Type.STRING, str(mods.animation)),
+        *scenario_parameters(scenario),
         Parameter("mode", Parameter.Type.STRING, MODE_SUBSYSTEM),
         Parameter("publish_markers", Parameter.Type.INTEGER, 0),
         Parameter("profile_phases", Parameter.Type.BOOL, True),

@@ -166,6 +166,12 @@ The simulator is fully deterministic given a seed. Seeded RNG substreams are mai
 
 `SimulationLogger` writes per-tick JSON snapshots. `ReplayManager` replays them tick-by-tick and validates state within floating-point tolerance (1e-12).
 
+`AgentManager.reroot(seed)` re-seeds every stream in place from the next tick on, keeping agents, their stream keys and the world, so the crowd after that tick is the one `seed` draws (releases, behavior, waypoint choices). `AgentManager.impose_velocities(agent_id, velocities)` drives an agent by one world-frame velocity per tick while its own policy keeps planning unapplied, and `commanded_velocity(agent_id)` returns the velocity the last tick drove it by, before integration and collision handling.
+
+### Branch replay
+
+`evaluate branch` labels a robot's pedestrian approaches ([`utils/evaluation/branch.py`](arena_humansim/arena_humansim/utils/evaluation/branch.py)). The candidates come from a JSON file `{"dt": <step in s>, "maneuvers": {<name>: [[<speed in m/s>, <yaw rate in rad/s>], ...]}}`, one (speed, yaw rate) pair per step, every maneuver of one length, which is the window. `--worlds` takes `DENSITY=WORLD` items, and the density labels the rows. The verb runs each episode in process from tick 0 under its seed and fires a decision point when a pedestrian first comes within 3 m ahead of the robot (within 90 degrees of its heading), at least 5 s after the previous one, before any contact and with a window of the run left. The taken option is `stop` when the robot advanced under 1 m along its heading in the window, else the side it passed the pedestrian on. A replay re-runs the episode to the decision point, reroots on a label seed, imposes the candidate, each step held for the simulation ticks it spans, and hands control back to the robot policy until the goal or `max_ticks`. Contact is the robot metrics' rule (`ContactTracker` in [`utils/evaluation/robots.py`](arena_humansim/arena_humansim/utils/evaluation/robots.py)): the robot within its radius plus a pedestrian's of one that has been clear of it before, so a pedestrian released on top of the robot does not count. Each replay gives `collided_10s` (contact in the 10 s after the decision), `success` (goal within 0.5 m with no contact over the run) and `time_to_goal` (s after the decision). The sham replays the recorded commands of the taken window once on the episode's own streams, which must reproduce the recorded outcome, and twice under each label seed, which must agree. `labels.csv` holds one row per decision point, candidate, seed and repeat, `sham.csv` one verdict per decision point, and the verb prints the sham pass rate per density and decision type.
+
 ## Usage
 
 ### Launch
@@ -202,6 +208,7 @@ ros2 run arena_humansim arena_humansim_node \
 | `eth` | Speed, clearance and turn-rate distributions per driver against the ETH (EWAP) pedestrian dataset, and optionally one ATC day file, on a 0.4 s grid. |
 | `correspond` | Released drivers against public references on held-out scenarios: `orca` vs Python-RVO2, `sfm` vs pysocialforce, `straight` vs closed form. |
 | `verify` | Retroactive integrity check of a sweep dir. |
+| `branch` | Branch replay labels: decision points of a robot's pedestrian approaches, each candidate maneuver replayed under fixed label seeds, and the sham gate. |
 
 ### Benchmark
 
