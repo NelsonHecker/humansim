@@ -5,7 +5,6 @@ from collections.abc import Iterable
 from arena_humansim.core.agent_manager import AgentManager, scenario_parameters
 from arena_humansim.params import MODE_SUBSYSTEM
 from arena_humansim.utils.scenario import ScenarioConfig
-from rclpy.node import Node
 from rclpy.parameter import Parameter
 
 
@@ -23,17 +22,7 @@ def build_manager(
     if extra_params:
         overrides.extend(extra_params)
 
-    orig_init = Node.__init__
-
-    def patched(self, _name: str, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003
-        kwargs.setdefault("parameter_overrides", overrides)
-        orig_init(self, node_name, *args, **kwargs)
-
-    Node.__init__ = patched
-    try:
-        mgr = AgentManager()
-    finally:
-        Node.__init__ = orig_init
+    mgr = AgentManager(parameter_overrides=overrides, namespace=f"/{node_name}")
 
     mgr._apply_scenario(scenario)
     return mgr
